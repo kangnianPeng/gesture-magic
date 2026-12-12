@@ -639,15 +639,15 @@ function chargeSound(on){if(!AC||AC.state!=='running')return;const t=AC.currentT
   if(on){const v=CH.v;CS.g.gain.setTargetAtTime(.025+v*.07,t,.05);CS.a.frequency.setTargetAtTime(110+v*330,t,.05);CS.b.frequency.setTargetAtTime(220+v*660,t,.05);CS.f.frequency.setTargetAtTime(500+v*3500,t,.05);CS.nf.frequency.setTargetAtTime(900+v*3000,t,.05);CS.lfo.frequency.setTargetAtTime(6+v*14,t,.05)}
   else{const c=CS;CS=null;c.g.gain.setTargetAtTime(.0001,t,.04);setTimeout(()=>{try{[c.a,c.b,c.lfo,c.n].forEach(x=>x.stop())}catch(e){}},300)}}
 // a charged ice lance: bigger, faster, pierces when well charged and shatters into nearby monsters
-function lance(v){G.cd.frost=.6;sfx('lance');buzz(30);const tgt=pickTarget(),st=staffTip();muzzle('#9fd0ff');
+function lance(v){G.cd.frost=.6;sfx('lance');buzz(30);const tgt=pickTarget(),st=staffTip();muzzle('#6f9ae8');
   const to=tgt?tgt.obj.position.clone():aimRay(50),d=to.sub(st).normalize(),k=1+v*1.8;
-  const o=mesh(new THREE.OctahedronGeometry(.42),toon(0xe4f1ff,{emissive:0x4f8ef0,emissiveIntensity:1}),1.1);o.scale.set(.55*k,.55*k,3.2*k);o.position.copy(st);o.lookAt(st.clone().add(d));
-  o.add(glowSprite(0x6fa8ff,1.6,.6));scene.add(o);
+  const o=mesh(new THREE.OctahedronGeometry(.42),toon(0xd6e8ff,{emissive:0x3f78d8,emissiveIntensity:.8}),1.1);o.scale.set(.55*k,.55*k,3.2*k);o.position.copy(st);o.lookAt(st.clone().add(d));
+  o.add(glowSprite(0x3f78d8,1.2,.3));scene.add(o);
   G.shots.push({obj:o,d,v:46+v*20,l:1.8,v0:v,dmg:1+Math.round(v*4),pierce:v>=.55,hits:new Set()});
   G.kick=Math.max(G.kick,.25+v*.45);G.shake=Math.max(G.shake,.1+v*.3);wave(st,.4+v*.8);POST.ca=Math.max(POST.ca,.3+v*.9);
-  shock(st,0x9fd0ff,2+v*3,.35);if(v>.8)G.stop=Math.max(G.stop,.06)}
+  shock(st,0x5d8fe8,2+v*3,.35);if(v>.8)G.stop=Math.max(G.stop,.06)}
 function lanceHit(s,e){const p=s.obj.position.clone(),v=s.v0;damage(e,s.dmg,SPELLS.frost.color,'frostHit');e.slow=3.5;iceBurst(p);
-  if(v>.55){const R=2.5+v*2.5;shock(p,0xbfe0ff,R*1.4,.45);splash(p,0x5d8fe8,R*1.6,.55);sparks(p,'#cfe8ff',20,12);flashLight(p,0x9fc2ff,25,.3,18);
+  if(v>.55){const R=2.5+v*2.5;shock(p,0x5d8fe8,R*1.4,.45);splash(p,0x3f78d8,R*1.6,.55);sparks(p,'#9cc0ee',20,12);flashLight(p,0x7fa8f0,16,.3,18);
     for(const o of G.enemies)if(o!==e&&!o.dead&&o.obj.position.distanceTo(p)<R+o.r){damage(o,Math.ceil(s.dmg/2),SPELLS.frost.color);o.slow=3}
     wave(p,.5+v*.6);POST.ca=Math.max(POST.ca,.5*v);G.stop=Math.max(G.stop,.05+v*.06);G.shake=Math.max(G.shake,.2*v)}}
 
