@@ -300,7 +300,7 @@ function buildMage(){
   for(const y of [1.7,2.05]){const wr=new THREE.Mesh(new THREE.TorusGeometry(.065,.022,5,12),gold);wr.rotation.x=Math.PI/2;wr.position.y=y;staffG.add(wr)}
   const prong=mesh(new THREE.TorusGeometry(.2,.04,6,16,Math.PI*1.5),gold,1.08);prong.position.set(0,2.55,0);prong.rotation.set(0,0,Math.PI*.25);staffG.add(prong);
   const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.17),new THREE.MeshBasicMaterial({color:0xffffff}));gem.position.set(0,2.58,0);staffG.add(gem);mageObj.gem=gem;
-  const gemGlow=glowSprite(0xffe2a0,1.5,.9);gem.add(gemGlow);mageObj.gemGlow=gemGlow;const gemHalo=glowSprite(0xffffff,.45,.7);gem.add(gemHalo);mageObj.gemHalo=gemHalo;
+  const gemGlow=glowSprite(0xffe2a0,1.5,.5);gem.add(gemGlow);mageObj.gemGlow=gemGlow;const gemHalo=glowSprite(0xffffff,.45,.45);gem.add(gemHalo);mageObj.gemHalo=gemHalo;
   const lh=mesh(new THREE.SphereGeometry(.12,10,8),skin);lh.position.set(-.62,.25,-.25);g.add(lh);
   // magic circle under the floating feet
   const rune=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),new THREE.MeshBasicMaterial({map:TEX.rune,color:0xffd27a,transparent:true,opacity:.75,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));rune.rotation.x=-Math.PI/2;rune.position.y=-1.5;g.add(rune);mageObj.rune=rune;
@@ -737,7 +737,7 @@ function animate(dt,t){
   mageObj.tip.rotation.z=-.45+Math.sin(t*1.6)*.12;mageObj.star.rotation.y=t*2;mageObj.rune.rotation.z=t*.6;
   const cp=mageObj.cape.geometry.attributes.position,c0=mageObj.cape0;for(let i=0;i<cp.count;i++){const y=c0[i*3+1],x=c0[i*3];cp.setZ(i,c0[i*3+2]+Math.sin(t*4+y*2+x)*.12*(-y)*.6+(-y)*.18)}cp.needsUpdate=true;
   const col=gest.cur&&SPELLS[gest.cur]?SPELLS[gest.cur].color:'#ffe2a0';mageObj.pulse=Math.max(0,(mageObj.pulse||0)-dt*4);
-  mageObj.gemGlow.material.color.set(col);mageObj.gemGlow.scale.setScalar(1.4+Math.sin(t*6)*.15+(gest.hold||0)*.8+mageObj.pulse*1.2);mageObj.gemHalo.scale.setScalar(.45+mageObj.pulse*.5+(gest.hold||0)*.25);
+  mageObj.gemGlow.material.color.set(col);mageObj.gemGlow.visible=mageObj.gemHalo.visible=!CH.on;mageObj.gemGlow.scale.setScalar(1.1+Math.sin(t*6)*.12+(gest.hold||0)*.6+mageObj.pulse*.6);mageObj.gemHalo.scale.setScalar(.45+mageObj.pulse*.5+(gest.hold||0)*.25);
   // charging: motes of the chosen spell's colour stream into the staff while the gesture is held
   if(mode==='play'&&G&&!G.pause&&gest.cur&&SPELLS[gest.cur]&&gest.hold>0&&Math.random()<dt*60){const tip=staffTip(),o=new THREE.Vector3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize().multiplyScalar(rnd(1,1.8));
     part('glow',tip.clone().add(o),col,{sp:0,size:[.2,.4],life:[.25,.4],gr:0,to:staffTip})}
