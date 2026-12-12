@@ -895,9 +895,9 @@ function mouseAim(e){if(!camOn){aim.tx=e.clientX;aim.ty=e.clientY;const a=arena(
 addEventListener('pointermove',mouseAim);addEventListener('pointerdown',e=>{if(overUI(e)||e.target.id==='game')mouseAim(e)});
 for(const k in SPELLS)cards[k].addEventListener('click',()=>cast(k,'tap'));
 
-let prev=performance.now();
+let prev=performance.now(),FREEZE=false;
 function loop(now){
-  const dt=Math.min(.05,(now-prev)/1000);prev=now;
+  const dt=FREEZE?0:Math.min(.05,(now-prev)/1000);prev=now;
   try{track(now)}catch(e){console.error(e)}
   try{
     const k=Math.min(1,dt*22);aim.x+=(aim.tx-aim.x)*k;aim.y+=(aim.ty-aim.y)*k;
@@ -939,7 +939,7 @@ async function boot(){
   requestAnimationFrame(loop);
 }
 resize();boot();
-window.__game={get COMP(){return COMP},get BLOOM(){return BLOOM},cast,feed,classify,startCam,handAt,mapAim,recenter,setSens,begin,AIM,aim,palm,gest,MAGE,get engine(){return engine},get G(){return G},get mode(){return mode},set camOn(v){camOn=v},get scene(){return scene},get camera(){return camera},arena};
+window.__game={set freeze(v){FREEZE=!!v},addEnemy:(o)=>addEnemy(o),get COMP(){return COMP},get BLOOM(){return BLOOM},cast,feed,classify,startCam,handAt,mapAim,recenter,setSens,begin,AIM,aim,palm,gest,MAGE,get engine(){return engine},get G(){return G},get mode(){return mode},set camOn(v){camOn=v},get scene(){return scene},get camera(){return camera},arena};
 </script>
 </body>
 </html>
