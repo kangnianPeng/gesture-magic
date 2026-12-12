@@ -305,11 +305,11 @@ function buildMage(){
   const rune=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),new THREE.MeshBasicMaterial({map:TEX.rune,color:0xffd27a,transparent:true,opacity:.75,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));rune.rotation.x=-Math.PI/2;rune.position.y=-1.5;g.add(rune);mageObj.rune=rune;
   const aura=glowSprite(0xffe9c0,4,.25);aura.position.y=-.8;g.add(aura);
   // ward dome (hidden until cast)
-  const dome=new THREE.Mesh(new THREE.SphereGeometry(1,28,14,0,6.283,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xf0c060,transparent:true,opacity:.22,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(1,28,14,0,6.283,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xe8a838,transparent:true,opacity:.07,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
   dome.rotation.x=-Math.PI/2;dome.visible=false;g.add(dome);mageObj.dome=dome;
   const domeEdge=new THREE.Mesh(new THREE.TorusGeometry(1,.03,6,40),new THREE.MeshBasicMaterial({color:0xffe3a0,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));dome.add(domeEdge);mageObj.domeEdge=domeEdge;
   // dome edge pattern: a faint geodesic web that turns while the ward is up
-  const web=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(1.01,1)),new THREE.LineBasicMaterial({color:0xffe3a0,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false}));web.visible=false;scene.add(web);mageObj.web=web;
+  const web=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(1.01,1)),new THREE.LineBasicMaterial({color:0xe0a030,transparent:true,opacity:.5,depthWrite:false}));web.visible=false;scene.add(web);mageObj.web=web;
   g.scale.setScalar(.85);scene.add(g);mageObj.g=g;
   const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:TEX.glow,color:0x2e2438,transparent:true,opacity:.35,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.renderOrder=1;scene.add(shadow);mageObj.shadow=shadow;mageObj.pulse=0;
 }
@@ -429,7 +429,7 @@ function iceBurst(p){const g=new THREE.Group(),mat=toon(0xdcecff,{emissive:0x5a7
 function deathFx(e,col){const o=e.obj,mats=o.userData.mats,p=o.position.clone(),base=o.scale.x,big=e.k==='golem';e.keepObj=true;
   addFx(o,big?.6:.3,(ob,q)=>{const k=base*(1+q*.7)*(1-q*q);ob.scale.setScalar(Math.max(.001,k));ob.rotation.z+=.25;for(const m of mats){m.emissive.setHex(0xffffff);m.emissiveIntensity=1-q*.4}});
   const body=mats[0]?mats[0].color.getHex():0x888888;
-  flare(p,col,e.r*(big?7:4.5),.4);splash(p,col,e.r*5);sparks(p,col,big?60:18,big?16:9);puffs(p,col,big?10:3,e.r*1.6,.45);debris(p,body,big?14:5,big?11:7,big?1.8:1);
+  flare(p,col,e.r*(big?5:3),.4,.55);splash(p,col,e.r*5);sparks(p,col,big?60:18,big?16:9);puffs(p,col,big?10:3,e.r*1.6,.45);debris(p,body,big?14:5,big?11:7,big?1.8:1);
   part('glow',p,0xfff3d0,{n:big?20:6,sp:1.5,up:3,size:[.4,.9],life:[.8,1.4],gr:2,drag:1.2});flashLight(p,col,big?120:35,big?.6:.3,big?40:18)}
 
 // ================= audio =================
@@ -574,18 +574,18 @@ function cast(s,src){
   if(s==='bolt'){const to=tgt?tgt.obj.position.clone():aimRay(30);boltFx(st,to);G.kick=.12;
     if(tgt)damage(tgt,2,SPELLS.bolt.color,'boltHit');}
   else if(s==='frost'){const to=tgt?tgt.obj.position.clone():aimRay(45),dir=to.sub(st).normalize(),up=new THREE.Vector3(0,1,0);
-    for(const da of [-.09,0,.09]){const d=dir.clone().applyAxisAngle(up,da);const o=mesh(new THREE.OctahedronGeometry(.3),toon(0xe2eeff,{emissive:0x4a6aa0,emissiveIntensity:.6}),1.1);o.scale.set(.5,.5,2.3);o.position.copy(st);o.lookAt(st.clone().add(d));
+    for(const da of [-.09,0,.09]){const d=dir.clone().applyAxisAngle(up,da);const o=mesh(new THREE.OctahedronGeometry(.42),toon(0xd6e8ff,{emissive:0x3f78d8,emissiveIntensity:.8}),1.1);o.scale.set(.5,.5,2.4);o.position.copy(st);o.lookAt(st.clone().add(d));
       const gl=glowSprite(0x5d8fe8,1.2,.55);o.add(gl);scene.add(o);G.shots.push({obj:o,d,v:40,l:1.6})}
     part('glow',st,0x8fb6f0,{n:8,sp:4,size:[.15,.3],life:[.25,.5],gr:-2})}
   else if(s==='burst'){const c3=tgt?tgt.obj.position.clone():aimRay(26),R=5.5;G.shake=.38;G.kick=.3;let hit=false;
     // a short pull inward, then the blast: hot core, two shock rings, paint, smoke and rubble
-    part('glow',c3,0xffc0d8,{n:24,sp:0,size:[.3,.6],life:[.12,.18],gr:0,spread:R*.8,to:()=>c3});
-    flare(c3,0xff5f95,R*1.4,.45,.8);ring(c3,0xe07595,R,.5);shock(c3,0xff9ab8,R*1.5,.55);shock(c3,0xffd0a0,R*2.2,.6,.08);splash(c3,0xd9688a,R*2.2,.7);
-    sparks(c3,'#ffb0d0',40,16);embers(c3,'#ff9a6a',16,6,1.2);puffs(c3,'#a8788f',8,3,.45);debris(c3,0x7a6a80,7,10);flashLight(c3,0xff6f9f,55,.4,24);
+    part('glow',c3,0xff7fb0,{n:24,sp:0,size:[.3,.6],life:[.12,.18],gr:0,spread:R*.8,to:()=>c3});
+    flare(c3,0xff4f8a,R*.95,.4,.55);ring(c3,0xe0457a,R,.5);shock(c3,0xff9ab8,R*1.5,.55);shock(c3,0xffd0a0,R*2.2,.6,.08);splash(c3,0xd8406f,R*2.2,.7);splash(c3,0x8a3fb0,R*1.5,.55);
+    sparks(c3,'#ff6fae',40,16);embers(c3,'#ff9a6a',16,6,1.2);puffs(c3,'#a8788f',8,3,.45);debris(c3,0x7a6a80,7,10);flashLight(c3,0xff5f95,30,.4,20);
     for(const e of G.enemies)if(e.obj.position.distanceTo(c3)<R+e.r){damage(e,3,SPELLS.burst.color);hit=true}
     for(const o of G.orbs)if(o.obj.position.distanceTo(c3)<R){o.dead=true;G.score+=5}
     if(hit)G.stop=Math.max(G.stop,.08)}
-  else if(s==='ward'){G.ward=2.8;const mp=magePos(V());flare(mp,0xffe3a0,9,.4);shock(mp.clone().setY(mp.y-1.2),0xffd27a,7,.6);embers(mp,'#ffd27a',24,5,.8);flashLight(mp,0xffd27a,40,.5)}
+  else if(s==='ward'){G.ward=2.8;const mp=magePos(V());flare(mp,0xffc860,4.5,.35,.5);shock(mp.clone().setY(mp.y-1.2),0xffd27a,7,.6);embers(mp,'#ffd27a',24,5,.8);flashLight(mp,0xffc060,18,.5)}
   else if(s==='meteor'){G.mana=0;announce('流星雨！','#f3a058');G.flash={c:'#ff9a3c',l:.35,L:.35};G.shake=.35;G.kick=.5;
     const tg=[...G.enemies].sort((a,b)=>b.obj.position.z-a.obj.position.z);
     for(let i=0;i<16;i++){const e=tg[i%Math.max(1,tg.length)];const t=e&&i<tg.length*2?e.obj.position.clone().add(new THREE.Vector3(rnd(-1,1),rnd(-1,1),rnd(-1,1))):new THREE.Vector3(rnd(-14,14),rnd(1,6),-rnd(15,60));
@@ -629,7 +629,7 @@ function update(dt){
     for(const e of G.enemies)if(!e.dead&&e.obj.position.distanceTo(s.obj.position)<e.r+.5){damage(e,1,SPELLS.frost.color,'frostHit');e.slow=2.5;s.l=0;iceBurst(s.obj.position.clone());break}
     for(const o of G.orbs)if(o.obj.position.distanceTo(s.obj.position)<.9){o.dead=true;s.l=0;G.score+=5}}
   for(const mt of G.meteors){if((mt.d-=dt)>0)continue;mt.obj.visible=true;mt.t+=dt;const f=Math.min(1,mt.t/mt.T);mt.obj.position.lerpVectors(mt.from,mt.to,f*f);mt.obj.children[0].rotation.x+=dt*9;part('glow',mt.obj.position,0xff8a30,{n:2,sp:1.2,size:[.6,1.3],life:[.25,.5],gr:1,end:.1});if(Math.random()<dt*25)puffs(mt.obj.position,'#5a4a55',1,1.6,.35);
-    if(mt.t>=mt.T&&!mt.done){mt.done=true;const MR=4.5;ring(mt.to,0xf09048,MR,.45);shock(mt.to,0xffb060,MR*1.6,.5);flare(mt.to,0xffc070,MR*1.9,.4);splash(mt.to,0xe8843e,MR*1.8,.6);sparks(mt.to,'#ffb15c',20,12);embers(mt.to,'#ff8a30',8,5);puffs(mt.to,'#5e4a50',4,2.4,.45);debris(mt.to,0x8a6a5a,3,8);flashLight(mt.to,0xff9a40,80,.35,26);G.shake=Math.max(G.shake,.22);const sp2=toScreen(mt.to,{});sfx('boom',sp2.x);
+    if(mt.t>=mt.T&&!mt.done){mt.done=true;const MR=4.5;ring(mt.to,0xf09048,MR,.45);shock(mt.to,0xffb060,MR*1.6,.5);flare(mt.to,0xff8a30,MR*1.2,.4,.5);splash(mt.to,0xe8843e,MR*1.8,.6);sparks(mt.to,'#ffb15c',20,12);embers(mt.to,'#ff8a30',8,5);puffs(mt.to,'#5e4a50',4,2.4,.45);debris(mt.to,0x8a6a5a,3,8);flashLight(mt.to,0xff8a30,32,.35,20);G.shake=Math.max(G.shake,.22);const sp2=toScreen(mt.to,{});sfx('boom',sp2.x);
       for(const e of G.enemies)if(e.obj.position.distanceTo(mt.to)<MR+e.r)damage(e,4,SPELLS.meteor.color);
       for(const o of G.orbs)if(o.obj.position.distanceTo(mt.to)<MR)o.dead=true}}
   for(const t of G.texts){t.l-=dt;if(t.p)t.dy+=40*dt;else t.y-=40*dt}
@@ -661,8 +661,8 @@ function animate(dt,t){
   {if(!RC){RC=new THREE.Raycaster();DOWN=new THREE.Vector3(0,-1,0)}RC.set(new THREE.Vector3(MAGE.x,40,MAGE.z),DOWN);const hit=RC.intersectObject(WORLD.ground,false)[0];const gy=hit?hit.point.y:0,hgt=Math.max(0,MAGE.y+bob-1.3-gy);
    mageObj.shadow.position.set(MAGE.x,gy+.06,MAGE.z);mageObj.shadow.scale.setScalar(2.6+hgt*.25);mageObj.shadow.material.opacity=cl(.45-hgt*.05,.12,.45)}
   mageObj.rune.material.color.set(col);
-  const dome=mageObj.dome;dome.visible=mageObj.web.visible=!!(G&&G.ward>0);if(dome.visible){const a=Math.min(1,G.ward*2),R=3.2*(1+G.wardHit*.4)+Math.sin(t*10)*.05;dome.scale.setScalar(R);dome.material.opacity=.2*a+G.wardHit;mageObj.domeEdge.material.opacity=.8*a;
-    const web=mageObj.web;web.position.copy(g.position);web.scale.setScalar(R*.85);web.rotation.y=t*.8;web.rotation.x=t*.3;web.material.opacity=(.3+G.wardHit*2)*a;
+  const dome=mageObj.dome;dome.visible=mageObj.web.visible=!!(G&&G.ward>0);if(dome.visible){const a=Math.min(1,G.ward*2),R=3.2*(1+G.wardHit*.4)+Math.sin(t*10)*.05;dome.scale.setScalar(R);dome.material.opacity=.07*a+G.wardHit*.5;mageObj.domeEdge.material.opacity=.7*a;
+    const web=mageObj.web;web.position.copy(g.position);web.scale.setScalar(R*.85);web.rotation.y=t*.8;web.rotation.x=t*.3;web.material.opacity=Math.min(1,.45+G.wardHit*2)*a;
     if(Math.random()<dt*30){const d=new THREE.Vector3(rnd(-1,1),rnd(0,1),rnd(-1,1)).normalize().multiplyScalar(R*.85);part('glow',g.position.clone().add(d),0xffd27a,{sp:.6,up:.8,size:[.25,.5],life:[.4,.8],gr:.5})}}
   // camera follows behind and above, with shake and a little zoom kick on big spells
   const k=G?G.kick:0;camera.position.set(MAGE.x*.6,MAGE.y+3.3,12.5-k*1.4);
