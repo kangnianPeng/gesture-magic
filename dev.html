@@ -279,6 +279,7 @@ function buildMage(){
   const capeTrim=new THREE.Mesh(new THREE.TorusGeometry(.92,.04,5,24,2.3),gold);capeTrim.rotation.set(Math.PI/2,0,-Math.PI/2-1.15);capeTrim.position.set(0,-.75,.06);g.add(capeTrim);
   for(const s of [-1,1]){const sh=mesh(new THREE.SphereGeometry(.27,12,8,0,6.283,0,Math.PI/2),dark);sh.position.set(s*.42,.62,0);g.add(sh);const gs=new THREE.Mesh(new THREE.TorusGeometry(.26,.035,5,16),gold);gs.rotation.x=Math.PI/2;gs.position.set(s*.42,.63,0);g.add(gs)}mageObj.cape=cape;mageObj.cape0=capeG.attributes.position.array.slice();
   const head=mesh(new THREE.SphereGeometry(.4,16,12),skin);head.position.y=1.15;g.add(head);
+  const hair=mesh(new THREE.SphereGeometry(.43,16,12,0,Math.PI*2,0,Math.PI*.62),cream,1.03);hair.rotation.x=Math.PI/2+.25;hair.position.set(0,1.12,.04);g.add(hair);
   const beard=mesh(new THREE.ConeGeometry(.3,.62,10),cream);beard.rotation.x=Math.PI;beard.position.set(0,.85,-.2);g.add(beard);
   for(const s of [-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.05,8,6),INK.clone());e.material.side=THREE.FrontSide;e.position.set(s*.14,1.2,-.36);g.add(e)}
   const brim=mesh(new THREE.CylinderGeometry(.78,.82,.08,22),dark,1.04);brim.position.y=1.45;g.add(brim);
@@ -288,16 +289,16 @@ function buildMage(){
   const h2=mesh(new THREE.ConeGeometry(.25,.85,12),robeM);h2.position.y=.38;tip.add(h2);tip.rotation.z=-.45;tip.rotation.x=.25;
   const band=new THREE.Mesh(new THREE.TorusGeometry(.47,.05,6,20),gold);band.rotation.x=Math.PI/2;band.position.y=.1;hat.add(band);
   const star=mesh(new THREE.OctahedronGeometry(.13),gold);star.position.set(0,.5,.38);hat.add(star);mageObj.star=star;
-  // staff arm, aimed every frame from the right shoulder
-  const arm=new THREE.Group();arm.position.set(.55,.55,0);g.add(arm);mageObj.arm=arm;
-  const sleeve=mesh(new THREE.CylinderGeometry(.13,.2,.7,8),robeM);sleeve.rotation.x=-Math.PI/2;sleeve.position.z=-.3;arm.add(sleeve);
-  const hand=mesh(new THREE.SphereGeometry(.12,10,8),skin);hand.position.z=-.7;arm.add(hand);
+  // staff arm: the right hand holds the staff upright beside the hat, and thrusts it forward on every cast
+  const arm=new THREE.Group();arm.position.set(.5,.55,0);g.add(arm);mageObj.arm=arm;
+  const sleeve=mesh(new THREE.CylinderGeometry(.13,.2,.62,8),robeM);sleeve.rotation.x=-1.15;sleeve.position.set(.04,-.12,-.26);arm.add(sleeve);
+  const hand=mesh(new THREE.SphereGeometry(.12,10,8),skin);hand.position.set(.08,-.24,-.5);arm.add(hand);
   // the staff rises up and forward from the hand, so its gem is in view above the shoulder
-  const staffG=new THREE.Group();staffG.position.z=-.7;staffG.rotation.x=-(Math.PI/2-.62);arm.add(staffG);
-  const sg=new THREE.CylinderGeometry(.05,.075,2.8,8);sg.translate(0,.7,0);const staff=mesh(sg,toon(0x8a5a35));staffG.add(staff);
-  for(const y of [1.4,1.75]){const wr=new THREE.Mesh(new THREE.TorusGeometry(.065,.022,5,12),gold);wr.rotation.x=Math.PI/2;wr.position.y=y;staffG.add(wr)}
-  const prong=mesh(new THREE.TorusGeometry(.2,.04,6,16,Math.PI*1.5),gold,1.08);prong.position.set(0,2.28,0);prong.rotation.set(0,0,Math.PI*.25);staffG.add(prong);
-  const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.17),new THREE.MeshBasicMaterial({color:0xffffff}));gem.position.set(0,2.3,0);staffG.add(gem);mageObj.gem=gem;
+  const staffG=new THREE.Group();staffG.position.set(.08,-.24,-.5);staffG.rotation.set(.12,0,-.16);arm.add(staffG);
+  const sg=new THREE.CylinderGeometry(.05,.075,3.2,8);sg.translate(0,.75,0);const staff=mesh(sg,toon(0x8a5a35));staffG.add(staff);
+  for(const y of [1.7,2.05]){const wr=new THREE.Mesh(new THREE.TorusGeometry(.065,.022,5,12),gold);wr.rotation.x=Math.PI/2;wr.position.y=y;staffG.add(wr)}
+  const prong=mesh(new THREE.TorusGeometry(.2,.04,6,16,Math.PI*1.5),gold,1.08);prong.position.set(0,2.55,0);prong.rotation.set(0,0,Math.PI*.25);staffG.add(prong);
+  const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.17),new THREE.MeshBasicMaterial({color:0xffffff}));gem.position.set(0,2.58,0);staffG.add(gem);mageObj.gem=gem;
   const gemGlow=glowSprite(0xffe2a0,1.5,.9);gem.add(gemGlow);mageObj.gemGlow=gemGlow;const gemHalo=glowSprite(0xffffff,.6,.9);gem.add(gemHalo);mageObj.gemHalo=gemHalo;
   const lh=mesh(new THREE.SphereGeometry(.12,10,8),skin);lh.position.set(-.62,.25,-.25);g.add(lh);
   // magic circle under the floating feet
@@ -646,9 +647,8 @@ function animate(dt,t){
   MAGE.x+=((fol?tx:Math.sin(t*.4)*1.5)-MAGE.x)*Math.min(1,dt*1.6);MAGE.y+=((fol?ty:3.4)-MAGE.y)*Math.min(1,dt*1.6);
   const g=mageObj.g,bob=Math.sin(t*2)*.18;g.position.set(MAGE.x,MAGE.y+bob,MAGE.z);g.rotation.y=-.3;
   g.rotation.z=-(tx-MAGE.x)*.06*fol;g.rotation.x=.05+Math.sin(t*1.3)*.03;
-  // the staff arm points along the aim ray
-  if(G&&(mode==='play'||mode==='ready')){const tg=G.enemies.length?pickTarget():null,target=tg?tg.obj.position:aimRay(30);g.updateMatrixWorld(true);const aw=mageObj.arm.getWorldPosition(new THREE.Vector3());mageObj.arm.lookAt(aw.multiplyScalar(2).sub(target))}
-  else mageObj.arm.rotation.set(-.4+Math.sin(t)*.05,0,0);
+  // the staff sways while floating and thrusts forward on each cast
+  mageObj.arm.rotation.set(-.3+Math.sin(t*1.7)*.05-mageObj.pulse*.55,0,-.05+Math.sin(t*1.3)*.04);
   mageObj.tip.rotation.z=-.45+Math.sin(t*1.6)*.12;mageObj.star.rotation.y=t*2;mageObj.rune.rotation.z=t*.6;
   const cp=mageObj.cape.geometry.attributes.position,c0=mageObj.cape0;for(let i=0;i<cp.count;i++){const y=c0[i*3+1],x=c0[i*3];cp.setZ(i,c0[i*3+2]+Math.sin(t*4+y*2+x)*.12*(-y)*.6+(-y)*.18)}cp.needsUpdate=true;
   const col=gest.cur&&SPELLS[gest.cur]?SPELLS[gest.cur].color:'#ffe2a0';mageObj.pulse=Math.max(0,(mageObj.pulse||0)-dt*4);
@@ -669,7 +669,7 @@ function animate(dt,t){
   camera.lookAt(MAGE.x*.35,MAGE.y+2.9,-24);
   // enemies: hit flash, frost tint, wings, orbiting motes
   if(G)for(const e of G.enemies){const o=e.obj,u=o.userData;
-    for(const m of u.mats){m.emissive.setHex(e.hit>0?0xffffff:e.slow>0?0x4a6aa0:0x000000);m.emissiveIntensity=e.hit>0?.9:.5}
+    for(const m of u.mats){m.emissive.setHex(e.hit>0?0xfff0e0:e.slow>0?0x4a6aa0:0x000000);m.emissiveIntensity=e.hit>0?.45*e.hit/.12+.1:.5}
     {const q=e.sq/.2;o.scale.set(ES*(1+.35*q),ES*(1-.3*q),ES*(1+.35*q))}
     u.ice.material.opacity=e.slow>0?.55:0;
     if(u.wl){const f=Math.sin(t*22+e.ph)*.7;u.wl.rotation.y=-f;u.wr.rotation.y=f}
