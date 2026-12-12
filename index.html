@@ -41,6 +41,7 @@ button.go{font:900 18px "Noto Sans TC",sans-serif;min-height:48px;padding:10px 2
 button.go.alt{background:transparent;color:var(--ink);border:2px solid rgba(255,255,255,.35)}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #msg{min-height:1.5em;color:var(--bolt)}
+#dbg{font:600 12px/1.4 "Noto Sans TC",sans-serif;padding:2px 8px 6px;color:rgba(255,255,255,.85);background:rgba(0,0,0,.55)}
 .hide{display:none!important}
 @media(max-width:600px){.card{width:70px}.card b{font-size:26px}.card i{display:none}#cam{width:38vw}#hud .big{font-size:22px}}
 @media(prefers-reduced-motion:reduce){.card.on{transform:none}}
@@ -55,7 +56,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="hp"></div>
 </div>
 <div id="guide"></div>
-<div id="cam" class="hide"><div id="hold"></div><canvas id="camc" width="320" height="240"></canvas><div id="camLabel"><span id="gname">沒偵測到手</span><span id="fps"></span></div></div>
+<div id="cam" class="hide"><div id="hold"></div><canvas id="camc" width="320" height="240"></canvas><div id="camLabel"><span id="gname">沒偵測到手</span><span id="fps"></span></div><div id="dbg"></div></div>
 
 <div class="overlay" id="start">
   <div class="box">
@@ -252,17 +253,28 @@ function hud(){
 // ---------- gestures ----------
 const gest={hist:[],cur:null,hold:0,armed:{bolt:true,ward:true,burst:true},last:null};
 const STABLE=4,WIN=5;
+function fingerState(lm,aspect){ // 1 straight, 0 folded, .5 unsure; index, middle, ring, pinky
+  const P=i=>[lm[i].x*aspect,lm[i].y];
+  const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const w=P(0),size=d(w,P(9));
+  if(!(size>1e-3))return null; // coordinates missing or broken
+  return [[5,6,8],[9,10,12],[13,14,16],[17,18,20]].map(([mcp,pip,tip])=>{
+    const M=P(mcp),Q=P(pip),T=P(tip);
+    const r=d(T,w)/(d(Q,w)||1e-6); // tip further out than the middle joint?
+    const v1=[Q[0]-M[0],Q[1]-M[1]],v2=[T[0]-Q[0],T[1]-Q[1]];
+    const c=(v1[0]*v2[0]+v1[1]*v2[1])/((Math.hypot(v1[0],v1[1])*Math.hypot(v2[0],v2[1]))||1e-6); // finger straightness
+    if((r>1.08&&c>.35)||r>1.25)return 1;
+    if(r<1.0||c<-.2)return 0;
+    return .5;
+  });
+}
+let lastF=null;
 function classify(lm,aspect){
-  const P=i=>[lm[i].x*aspect,lm[i].y,lm[i].z*aspect];
-  const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
-  const w=P(0),size=d(w,P(9))||1e-3;
-  const ext=[[8,6],[12,10],[16,14],[20,18]].map(([tip,pip])=>{const r=d(P(tip),w)/d(P(pip),w);return r>1.15?1:r<1.0?0:.5});
-  const [i,mi,r,p]=ext;
-  const n=ext.reduce((a,b)=>a+(b===1?1:0),0),folded=ext.reduce((a,b)=>a+(b===0?1:0),0);
-  if(n>=4||(n===3&&p!==0))return 'ward';
-  if(i===1&&mi===0&&r===0&&p===0)return 'bolt';
-  if(folded===4){ // also require tips near palm for a real fist
-    const palm=[5,9,13,17].reduce((s,k)=>s+d(P(k+3),P(k)),0)/4;if(palm/size<1.1)return 'burst'}
+  const f=fingerState(lm,aspect);lastF=f;if(!f)return null;
+  const [i,m,r,p]=f,n=f.filter(x=>x===1).length,z=f.filter(x=>x===0).length;
+  if(n>=3)return 'ward';
+  if(i===1&&m!==1&&r!==1&&p!==1&&z>=2)return 'bolt';
+  if(n===0&&z>=3)return 'burst';
   return null;
 }
 function feed(label){
@@ -307,7 +319,7 @@ async function startCam(){
     msg.textContent='正在開啟鏡頭…';
     const hint=setTimeout(()=>{msg.textContent='請在瀏覽器網址列附近按「允許」使用鏡頭。'},2500);
     let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false})}finally{clearTimeout(hint)}
-    video=document.createElement('video');video.playsInline=true;video.muted=true;video.srcObject=stream;await video.play();
+    video=document.createElement('video');video.playsInline=true;video.muted=true;video.srcObject=stream;await video.play();video.width=video.videoWidth;video.height=video.videoHeight;
     msg.textContent='正在載入手勢模型（第一次約 10 秒）…';
     const gl=!!document.createElement('canvas').getContext('webgl2');
     if(gl){try{detect=await loadMediaPipe()}catch(e){console.warn('MediaPipe failed, using WASM',e);detect=await loadTF()}}
@@ -336,9 +348,11 @@ function drawSkel(lm){
 function onHand(lm){
   const now=performance.now();fpsN++;if(now-fpsT>1000){$('fps').textContent=engine+' '+fpsN+' fps';fpsN=0;fpsT=now}
   lastLm=lm;
-  if(!lm){aim.seen=false;feed(null);$('gname').textContent='沒偵測到手';$('hold').style.width='0';return}
+  if(!lm){aim.seen=false;feed(null);$('gname').textContent='沒偵測到手';$('dbg').textContent='';$('hold').style.width='0';return}
   const label=classify(lm,video.videoWidth/video.videoHeight);feed(label);
   $('gname').textContent=gest.cur?SPELLS[gest.cur].hand+' '+SPELLS[gest.cur].name:(label?'…':'手勢不明');
+  const NM=['食指','中指','無名指','小指'],MK=v=>v===1?'直':v===0?'彎':'?';
+  $('dbg').textContent=lastF?NM.map((n,k)=>n+MK(lastF[k])).join(' ')+' → '+(label?SPELLS[label].name:'不明'):'手的座標讀不到';
   $('hold').style.width=(gest.hold*100)+'%';$('hold').style.background=gest.cur?SPELLS[gest.cur].color:'#fff';
   // aim: palm centre, mirrored, stretched so small moves cover the arena
   const px=([0,5,9,13,17].reduce((s,i)=>s+lm[i].x,0))/5,py=([0,5,9,13,17].reduce((s,i)=>s+lm[i].y,0))/5;
