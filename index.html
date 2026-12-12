@@ -107,7 +107,7 @@ button:focus-visible{outline:3px solid #4a4f8f;outline-offset:2px}
   <div><small>分數</small><span class="big" id="score">0</span></div>
   <div><small>時間</small><span class="big" id="time">90</span></div>
   <div><small>連擊</small><span class="big" id="combo">0</span></div>
-  <div id="manaBox"><small id="manaTxt">魔力（打怪累積，滿了捏住拉滿放開 = 流星雨）</small><div id="manaBar"><div id="manaFill"></div></div></div>
+  <div id="manaBox"><small id="manaTxt">魔力（打怪累積）</small><div id="manaBar"><div id="manaFill"></div></div></div>
   <div id="hp"></div>
 </div>
 <div id="tools" class="hide">
@@ -606,21 +606,21 @@ function cast(s,src){
 // ================= charge: pinch, pull the hand back, let go =================
 const CH={on:false,src:'',t:0,v:0,px:0,py:0,s0:0,full:false,orb:null};
 function chargeStart(src){CH.on=true;CH.src=src;CH.t=0;CH.v=0;CH.full=false;CH.px=palm.x;CH.py=palm.y;CH.s0=palm.s||0;
-  if(!CH.orb){const g=new THREE.Group();g.add(glowSprite(0x7fb4ff,1,.8));g.add(glowSprite(0xffffff,.45,.9));
-    const r=new THREE.Mesh(new THREE.TorusGeometry(1,.05,6,40),new THREE.MeshBasicMaterial({color:0x9fd0ff,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));g.add(r);
+  if(!CH.orb){const g=new THREE.Group();g.add(glowSprite(0x5d8fe8,1,.4));g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1,0),toon(0xd6e8ff,{emissive:0x3f78d8,emissiveIntensity:.8})));
+    const r=new THREE.Mesh(new THREE.TorusGeometry(1,.06,6,40),new THREE.MeshBasicMaterial({color:0x3f78d8,transparent:true,opacity:.85,depthWrite:false}));g.add(r);
     const r2=new THREE.Mesh(r.geometry,r.material.clone());r2.rotation.x=Math.PI/2;g.add(r2);CH.orb=g;scene.add(g)}
   CH.orb.visible=true;chargeSound(true)}
-function chargeCol(){return CH.full&&G.mana>=100?0xffa040:CH.full?0xbfe6ff:0x7fb4ff}
+function chargeCol(){return CH.full&&G.mana>=100?0xe8702a:CH.full?0x2f66d8:0x4f86e0}
 function chargeUpd(dt){if(!CH.on)return;if(mode!=='play'||!G||G.pause){chargeEnd(false);return}
   CH.t+=dt;let pull=0;if(CH.src==='hand'&&palm.ok)pull=Math.max(Math.hypot(palm.x-CH.px,palm.y-CH.py)/.13,CH.s0&&palm.s?(1-palm.s/CH.s0)/.3:0);
   CH.v=cl(Math.max(CH.t/2.2,pull+CH.t/5));
   if(CH.v>=1&&!CH.full){CH.full=true;const ult=G.mana>=100;sfx(ult?'chargeUlt':'chargeFull');buzz(25);G.shake=Math.max(G.shake,.15);wave(staffTip(),.5);
     text2(aim.x,aim.y-50,ult?'流星雨準備好了，放開！':'集氣完成，放開！',ult?'#ffb060':'#bfe6ff',.9)}
-  const st=staffTip(),v=CH.v,col=chargeCol(),o=CH.orb;o.position.copy(st);const sz=.4+v*2+(CH.full?Math.sin(clock3*22)*.15:0);
-  o.children[0].scale.setScalar(sz*1.6);o.children[0].material.color.setHex(col);o.children[1].scale.setScalar(sz*.6);
+  const st=staffTip(),v=CH.v,col=chargeCol(),o=CH.orb;o.position.copy(st);const sz=.3+v*1.1+(CH.full?Math.sin(clock3*22)*.08:0);
+  o.children[0].scale.setScalar(sz*1.5);o.children[0].material.color.setHex(col);o.children[1].scale.setScalar(sz*.38);o.children[1].rotation.y+=dt*(2+v*6);o.children[1].material.emissive.setHex(col);
   o.children[2].scale.setScalar(sz*.9);o.children[3].scale.setScalar(sz*1.15);o.children[2].material.color.setHex(col);o.children[3].material.color.setHex(col);
   o.children[2].rotation.y+=dt*(3+v*9);o.children[2].rotation.x+=dt*2;o.children[3].rotation.z+=dt*(4+v*10);o.children[3].rotation.y+=dt*1.5;
-  if(Math.random()<dt*(20+v*80)){const d=new THREE.Vector3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize().multiplyScalar(2+v*3);part('glow',st.clone().add(d),col,{sp:0,size:[.15,.35],life:[.25,.4],gr:0,to:()=>staffTip()})}
+  if(Math.random()<dt*(14+v*40)){const d=new THREE.Vector3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize().multiplyScalar(1.5+v*2);part('puff',st.clone().add(d),col,{sp:0,size:[.1,.22],life:[.25,.4],gr:0,to:()=>staffTip()})}
   G.kick=Math.max(G.kick,v*.3);G.shake=Math.max(G.shake,v*.05);POST.ca=Math.max(POST.ca,v*.35);POST.vig=Math.max(POST.vig,v*.5);
   chargeSound(true)}
 function chargeEnd(fire){if(!CH.on)return;CH.on=false;if(CH.orb)CH.orb.visible=false;chargeSound(false);
@@ -816,7 +816,7 @@ function drawTimeStop(t){
 function hud(){
   $('score').textContent=G.score;$('time').textContent=Math.max(0,Math.ceil(G.left));$('combo').textContent=G.combo;
   $('hp').textContent='♥'.repeat(Math.max(0,G.hp))+'♡'.repeat(Math.max(0,5-G.hp));
-  $('manaFill').style.width=G.mana+'%';const full=G.mana>=100;$('manaBox').classList.toggle('full',full);$('manaTxt').textContent=full?'魔力滿了！捏住拉滿放開 = 流星雨':'魔力（打怪累積，滿了捏住拉滿放開 = 流星雨）';
+  $('manaFill').style.width=G.mana+'%';const full=G.mana>=100;$('manaBox').classList.toggle('full',full);$('manaTxt').textContent=full?'魔力滿了！捏住拉滿放開 = 流星雨':'魔力（打怪累積）';
   for(const k in SPELLS){cards[k].querySelector('.cd').style.height=(G.cd[k]/SPELLS[k].cd*100)+'%';cards[k].classList.toggle('live',gest.cur===k)}
   cards.rest.classList.toggle('live',gest.cur==='rest');
   cards.meteor.classList.toggle('locked',!full);
