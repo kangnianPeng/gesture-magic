@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手勢施法原型</title>
+<meta name="claude:search" content="一款用視訊鏡頭辨識手勢來施法的網頁小遊戲原型。玩家比出食指、張開手掌或握拳，分別放出雷擊、護盾和爆裂，打倒從夜空飛來的小怪並累積分數。夜色魔法陣場景，角落顯示鏡頭畫面與手部骨架；沒有鏡頭時可用滑鼠和鍵盤試玩。類型：體感遊戲、手勢控制、魔法射擊。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#120a26;--ink:#f3eefe;--dim:#b7a9d8;--bolt:#7df3ff;--ward:#ffcf5a;--burst:#ff5fae;--panel:rgba(20,12,44,.78)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;top:10px;left:12px;right:12px;display:flex;gap:16px;align-items:center;pointer-events:none;font-weight:900}
+#hud .big{font-size:28px;line-height:1}
+#hud small{display:block;font-size:13px;color:var(--dim);font-weight:500}
+#hp{margin-left:auto;font-size:22px;letter-spacing:2px;color:var(--burst)}
+#cam{position:fixed;right:12px;bottom:12px;width:min(34vw,240px);border-radius:14px;overflow:hidden;background:#000;border:2px solid rgba(255,255,255,.18)}
+#cam canvas{display:block;width:100%;height:auto}
+#camLabel{position:absolute;left:0;right:0;bottom:0;padding:4px 8px;font-size:13px;background:linear-gradient(transparent,rgba(0,0,0,.75));display:flex;justify-content:space-between;gap:6px}
+#hold{position:absolute;left:0;top:0;height:4px;background:var(--ward);width:0}
+#guide{position:fixed;left:12px;bottom:12px;display:flex;gap:8px}
+.card{position:relative;width:86px;padding:8px 6px 6px;border-radius:14px;background:var(--panel);border:2px solid rgba(255,255,255,.14);text-align:center;overflow:hidden;cursor:pointer;font:inherit;color:inherit}
+.card b{display:block;font-size:34px;line-height:1.1}
+.card span{display:block;font-size:14px;font-weight:900}
+.card i{display:block;font-style:normal;font-size:12px;color:var(--dim)}
+.card .cd{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);height:0}
+.card.on{transform:translateY(-4px)}
+.card[data-s=bolt]{border-color:var(--bolt)}.card[data-s=ward]{border-color:var(--ward)}.card[data-s=burst]{border-color:var(--burst)}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(10,5,24,.72);z-index:5}
+.box{max-width:560px;width:100%;background:var(--panel);border:2px solid rgba(255,255,255,.16);border-radius:22px;padding:24px;text-align:center}
+.box h1{font-size:clamp(30px,7vw,46px);line-height:1.05;margin:0 0 8px;font-weight:900;color:var(--ward)}
+.box p{margin:8px 0;color:var(--dim)}
+.rows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.rows div{padding:10px 4px;border-radius:14px;background:rgba(255,255,255,.06)}
+.rows b{display:block;font-size:40px;line-height:1.1}
+.rows strong{display:block}
+.rows small{display:block;color:var(--dim);font-size:13px}
+button.go{font:900 18px "Noto Sans TC",sans-serif;min-height:48px;padding:10px 22px;border-radius:999px;border:0;background:var(--ward);color:#26103d;cursor:pointer;margin:6px}
+button.go.alt{background:transparent;color:var(--ink);border:2px solid rgba(255,255,255,.35)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#msg{min-height:1.5em;color:var(--bolt)}
+.hide{display:none!important}
+@media(max-width:600px){.card{width:70px}.card b{font-size:26px}.card i{display:none}#cam{width:38vw}#hud .big{font-size:22px}}
+@media(prefers-reduced-motion:reduce){.card.on{transform:none}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div><small>分數</small><span class="big" id="score">0</span></div>
+  <div><small>時間</small><span class="big" id="time">90</span></div>
+  <div><small>連擊</small><span class="big" id="combo">0</span></div>
+  <div id="hp"></div>
+</div>
+<div id="guide"></div>
+<div id="cam" class="hide"><div id="hold"></div><canvas id="camc" width="320" height="240"></canvas><div id="camLabel"><span id="gname">沒偵測到手</span><span id="fps"></span></div></div>
+
+<div class="overlay" id="start">
+  <div class="box">
+    <h1>手勢施法</h1>
+    <p>對著鏡頭比手勢放法術，擋下夜空飛來的小怪。手掌的位置就是瞄準點。</p>
+    <div class="rows" id="startRows"></div>
+    <p id="msg"></p>
+    <button class="go" id="camBtn">開啟鏡頭開始</button>
+    <button class="go alt" id="keyBtn">用滑鼠鍵盤試玩</button>
+    <p style="font-size:13px">鍵盤：1 雷擊、2 護盾、3 爆裂，滑鼠瞄準。手機可直接點下方卡片。</p>
+  </div>
+</div>
+<div class="overlay hide" id="end">
+  <div class="box">
+    <h1 id="endTitle">回合結束</h1>
+    <p id="endText"></p>
+    <button class="go" id="again">再玩一次</button>
+  </div>
+</div>
+
+<script type="module">
+const SPELLS={
+  bolt:{name:'雷擊',hand:'☝️',how:'只伸食指',cd:.45,color:'#7df3ff'},
+  ward:{name:'護盾',hand:'✋',how:'張開手掌',cd:3.2,color:'#ffcf5a'},
+  burst:{name:'爆裂',hand:'✊',how:'握拳',cd:1.5,color:'#ff5fae'}
+};
+const KEYS={'1':'bolt','j':'bolt','2':'ward','k':'ward','3':'burst','l':'burst'};
+const $=id=>document.getElementById(id);
+$('guide').innerHTML=Object.entries(SPELLS).map(([k,s])=>`<button class="card" data-s="${k}"><b>${s.hand}</b><span>${s.name}</span><i>${s.how}</i><div class="cd"></div></button>`).join('');
+$('startRows').innerHTML=Object.values(SPELLS).map(s=>`<div><b>${s.hand}</b><strong style="color:${s.color}">${s.name}</strong><small>${s.how}</small></div>`).join('');
+const cards={};document.querySelectorAll('.card').forEach(c=>cards[c.dataset.s]=c);
+
+// ---------- canvas ----------
+const cv=$('game'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+const stars=Array.from({length:120},()=>({x:Math.random(),y:Math.random()*.8,r:Math.random()*1.6+.3,t:Math.random()*6}));
+
+// ---------- audio ----------
+let AC=null;
+function sfx(type){
+  if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
+  const P={bolt:['sawtooth',900,120,.18,.12],ward:['sine',300,600,.25,.5],burst:['square',160,40,.25,.35],hit:['triangle',500,200,.12,.08],hurt:['sawtooth',120,60,.25,.3]}[type];
+  o.type=P[0];o.frequency.setValueAtTime(P[1],t);o.frequency.exponentialRampToValueAtTime(P[2],t+P[4]);g.gain.setValueAtTime(P[3],t);g.gain.exponentialRampToValueAtTime(.001,t+P[4]);o.start(t);o.stop(t+P[4]+.02);
+}
+
+// ---------- game state ----------
+let G=null,mode='idle',best=0;try{best=+localStorage.getItem('gm-best')||0}catch(e){}
+const aim={x:0,y:0,tx:0,ty:0,seen:false};
+function newGame(){
+  G={t:0,left:90,score:0,combo:0,comboT:0,hp:5,enemies:[],orbs:[],fx:[],parts:[],spawnT:1,ward:0,cd:{bolt:0,ward:0,burst:0},shake:0};
+  aim.x=aim.tx=W/2;aim.y=aim.ty=H*.4;
+}
+const mage=()=>({x:W/2,y:H-Math.max(110,H*.16)});
+
+function spawn(){
+  const r=Math.random(),lvl=Math.min(1,G.t/70);
+  let e;
+  if(r<.18+lvl*.12) e={k:'caster',hp:2,r:20,sp:40,fire:1.5+Math.random()};
+  else if(r<.38+lvl*.15) e={k:'brute',hp:3,r:26,sp:32+lvl*14};
+  else e={k:'wisp',hp:1,r:16,sp:55+lvl*40};
+  e.x=40+Math.random()*(W-80);e.y=-30;e.ph=Math.random()*6;e.hit=0;e.max=e.hp;
+  if(e.k==='caster')e.stopY=H*(.12+Math.random()*.2);
+  G.enemies.push(e);
+}
+
+function addScore(n){G.combo++;G.comboT=2;G.score+=n*(1+Math.min(G.combo,20)*.1)|0}
+function damage(e,n,col){
+  e.hp-=n;e.hit=.15;burstParts(e.x,e.y,col,6);
+  if(e.hp<=0){e.dead=true;addScore({wisp:10,brute:30,caster:25}[e.k]);burstParts(e.x,e.y,col,18);sfx('hit')}
+}
+function burstParts(x,y,col,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=60+Math.random()*220;G.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:.5+Math.random()*.4,c:col})}}
+
+function cast(s){
+  if(mode!=='play'||G.cd[s]>0)return false;
+  G.cd[s]=SPELLS[s].cd;sfx(s);
+  const c=cards[s];c.classList.add('on');setTimeout(()=>c.classList.remove('on'),150);
+  if(s==='bolt'){
+    let tgt=null,bd=170;
+    for(const e of G.enemies){const d=Math.hypot(e.x-aim.x,e.y-aim.y)-e.r;if(d<bd){bd=d;tgt=e}}
+    const x=tgt?tgt.x:aim.x,y=tgt?tgt.y:aim.y;
+    G.fx.push({k:'bolt',x,y,l:.25,pts:boltPath(x,y)});
+    if(tgt)damage(tgt,2,SPELLS.bolt.color);
+  }else if(s==='burst'){
+    G.fx.push({k:'ring',x:aim.x,y:aim.y,l:.45,R:130});G.shake=.25;
+    for(const e of G.enemies)if(Math.hypot(e.x-aim.x,e.y-aim.y)<130+e.r)damage(e,3,SPELLS.burst.color);
+    for(const o of G.orbs)if(Math.hypot(o.x-aim.x,o.y-aim.y)<130){o.dead=true;G.score+=5}
+  }else{G.ward=2.6}
+  return true;
+}
+function boltPath(x,y){const pts=[[x+(Math.random()-.5)*60,-10]];const n=10;for(let i=1;i<=n;i++){const f=i/n;pts.push([pts[0][0]+(x-pts[0][0])*f+(i<n?(Math.random()-.5)*40:0),-10+(y+10)*f])}return pts}
+
+function update(dt){
+  G.t+=dt;G.left-=dt;
+  for(const k in G.cd)G.cd[k]=Math.max(0,G.cd[k]-dt);
+  G.ward=Math.max(0,G.ward-dt);G.shake=Math.max(0,G.shake-dt);
+  if((G.comboT-=dt)<=0)G.combo=0;
+  if((G.spawnT-=dt)<=0){spawn();G.spawnT=Math.max(.55,1.7-G.t*.013)*(.7+Math.random()*.6)}
+  aim.x+=(aim.tx-aim.x)*Math.min(1,dt*18);aim.y+=(aim.ty-aim.y)*Math.min(1,dt*18);
+  const m=mage(),WR=100;
+  for(const e of G.enemies){
+    e.ph+=dt;e.hit=Math.max(0,e.hit-dt);
+    if(e.k==='caster'){
+      if(e.y<e.stopY)e.y+=e.sp*dt;else{e.x+=Math.sin(e.ph)*30*dt;if((e.fire-=dt)<=0){e.fire=2.4;const a=Math.atan2(m.y-e.y,m.x-e.x);G.orbs.push({x:e.x,y:e.y,vx:Math.cos(a)*170,vy:Math.sin(a)*170})}}
+    }else{
+      const a=Math.atan2(m.y-e.y,m.x-e.x);e.x+=Math.cos(a)*e.sp*dt+Math.sin(e.ph*3)*(e.k==='wisp'?40:10)*dt;e.y+=Math.sin(a)*e.sp*dt;
+    }
+    const d=Math.hypot(e.x-m.x,e.y-m.y);
+    if(G.ward>0&&d<WR+e.r&&!e.dead){damage(e,1,SPELLS.ward.color);const a=Math.atan2(e.y-m.y,e.x-m.x);e.x=m.x+Math.cos(a)*(WR+e.r+40);e.y=m.y+Math.sin(a)*(WR+e.r+40)}
+    else if(d<e.r+24&&!e.dead){e.dead=true;hurt()}
+  }
+  for(const o of G.orbs){o.x+=o.vx*dt;o.y+=o.vy*dt;const d=Math.hypot(o.x-m.x,o.y-m.y);
+    if(G.ward>0&&d<WR){o.dead=true;G.score+=5;burstParts(o.x,o.y,SPELLS.ward.color,8)}else if(d<26){o.dead=true;hurt()}
+    if(o.y>H+20||o.x<-20||o.x>W+20)o.dead=true}
+  for(const p of G.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.92;p.vy*=.92;p.l-=dt}
+  for(const f of G.fx)f.l-=dt;
+  G.enemies=G.enemies.filter(e=>!e.dead);G.orbs=G.orbs.filter(o=>!o.dead);G.parts=G.parts.filter(p=>p.l>0);G.fx=G.fx.filter(f=>f.l>0);
+  if(G.hp<=0||G.left<=0)endGame();
+}
+function hurt(){G.hp--;G.combo=0;G.shake=.3;sfx('hurt');const m=mage();burstParts(m.x,m.y,'#ff4d4d',20)}
+
+// ---------- draw ----------
+function draw(now){
+  const t=now/1000;
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1c0f3f');g.addColorStop(.7,'#2a1150');g.addColorStop(1,'#3b1747');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(G&&G.shake>0)ctx.translate((Math.random()-.5)*12*G.shake/.3,(Math.random()-.5)*12*G.shake/.3);
+  for(const s of stars){ctx.globalAlpha=.4+.4*Math.sin(t*1.5+s.t);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r,0,6.28);ctx.fill()}
+  ctx.globalAlpha=1;
+  // moon
+  ctx.fillStyle='#ffe9b0';ctx.shadowColor='#ffcf5a';ctx.shadowBlur=40;ctx.beginPath();ctx.arc(W*.82,H*.14,Math.min(W,H)*.06,0,6.28);ctx.fill();ctx.shadowBlur=0;
+  // hills
+  ctx.fillStyle='#160a2c';ctx.beginPath();ctx.moveTo(0,H);for(let x=0;x<=W;x+=20)ctx.lineTo(x,H-60-Math.sin(x/140)*26-Math.sin(x/53)*10);ctx.lineTo(W,H);ctx.fill();
+  const m=mage();
+  // rune circle
+  ctx.save();ctx.translate(m.x,m.y+34);ctx.scale(1,.32);ctx.rotate(t*.6);ctx.strokeStyle='rgba(255,207,90,.6)';ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(0,0,70,0,6.28);ctx.stroke();ctx.beginPath();ctx.arc(0,0,54,0,6.28);ctx.stroke();
+  for(let i=0;i<6;i++){const a=i*1.047;ctx.beginPath();ctx.moveTo(Math.cos(a)*54,Math.sin(a)*54);ctx.lineTo(Math.cos(a+2.09)*54,Math.sin(a+2.09)*54);ctx.stroke()}
+  ctx.restore();
+  drawMage(m.x,m.y,t);
+  if(G){
+    if(G.ward>0){const a=Math.min(1,G.ward*2);ctx.strokeStyle=`rgba(255,207,90,${.9*a})`;ctx.fillStyle=`rgba(255,207,90,${.15*a})`;ctx.lineWidth=4;
+      ctx.beginPath();ctx.arc(m.x,m.y,100+Math.sin(t*12)*3,Math.PI,0);ctx.lineTo(m.x+100,m.y+30);ctx.lineTo(m.x-100,m.y+30);ctx.closePath();ctx.fill();ctx.stroke();
+      for(let i=0;i<5;i++){const aa=Math.PI+(i+.5)*Math.PI/5;ctx.beginPath();ctx.moveTo(m.x,m.y);ctx.lineTo(m.x+Math.cos(aa)*100,m.y+Math.sin(aa)*100);ctx.stroke()}}
+    for(const e of G.enemies)drawEnemy(e,t);
+    for(const o of G.orbs){ctx.fillStyle='#b6ff6b';ctx.shadowColor='#b6ff6b';ctx.shadowBlur=16;ctx.beginPath();ctx.arc(o.x,o.y,8,0,6.28);ctx.fill();ctx.shadowBlur=0}
+    for(const f of G.fx){
+      if(f.k==='bolt'){ctx.strokeStyle='#7df3ff';ctx.shadowColor='#7df3ff';ctx.shadowBlur=24;ctx.lineWidth=6*f.l/.25+1;ctx.beginPath();f.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();
+        ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle=`rgba(125,243,255,${f.l*1.6})`;ctx.beginPath();ctx.arc(f.x,f.y,30,0,6.28);ctx.fill()}
+      else{const p=1-f.l/.45;ctx.strokeStyle=`rgba(255,95,174,${1-p})`;ctx.lineWidth=14*(1-p)+2;ctx.beginPath();ctx.arc(f.x,f.y,f.R*(.3+p*.7),0,6.28);ctx.stroke();
+        ctx.fillStyle=`rgba(255,95,174,${.35*(1-p)})`;ctx.fill()}
+    }
+    for(const p of G.parts){ctx.globalAlpha=Math.max(0,p.l*1.6);ctx.fillStyle=p.c;ctx.fillRect(p.x-2,p.y-2,4,4)}ctx.globalAlpha=1;
+    // aim reticle
+    if(mode==='play'){const c=gest.cur?SPELLS[gest.cur].color:'#ffffff';ctx.strokeStyle=c;ctx.lineWidth=2;ctx.globalAlpha=aim.seen||!camOn?1:.35;
+      ctx.beginPath();ctx.arc(aim.x,aim.y,22,0,6.28);ctx.stroke();for(let i=0;i<4;i++){const a=i*1.571+t;ctx.beginPath();ctx.moveTo(aim.x+Math.cos(a)*14,aim.y+Math.sin(a)*14);ctx.lineTo(aim.x+Math.cos(a)*30,aim.y+Math.sin(a)*30);ctx.stroke()}
+      if(gest.hold>0&&gest.cur){ctx.lineWidth=4;ctx.beginPath();ctx.arc(aim.x,aim.y,36,-1.57,-1.57+6.28*gest.hold);ctx.stroke()}ctx.globalAlpha=1}
+  }
+  ctx.restore();
+}
+function drawMage(x,y,t){
+  const b=Math.sin(t*2)*3;ctx.save();ctx.translate(x,y+b);
+  ctx.fillStyle='#4b2a8c';ctx.beginPath();ctx.moveTo(-30,30);ctx.quadraticCurveTo(0,-10,30,30);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#6b3fc2';ctx.beginPath();ctx.moveTo(-18,24);ctx.lineTo(0,-18);ctx.lineTo(18,24);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#ffd9b8';ctx.beginPath();ctx.arc(0,-22,11,0,6.28);ctx.fill();
+  ctx.fillStyle='#3a1f73';ctx.beginPath();ctx.moveTo(-20,-26);ctx.lineTo(20,-26);ctx.lineTo(6,-62);ctx.quadraticCurveTo(14,-70,20,-64);ctx.lineTo(4,-74);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#ffcf5a';ctx.beginPath();ctx.arc(-4,-40,3,0,6.28);ctx.fill();
+  ctx.fillStyle='#2a1440';ctx.beginPath();ctx.arc(-4,-20,1.8,0,6.28);ctx.arc(4,-20,1.8,0,6.28);ctx.fill();
+  ctx.strokeStyle='#8a5a2b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(26,28);ctx.lineTo(34,-40);ctx.stroke();
+  const col=gest.cur?SPELLS[gest.cur].color:'#ffcf5a';ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=20;ctx.beginPath();ctx.arc(35,-46,7+Math.sin(t*6)*1.5,0,6.28);ctx.fill();
+  ctx.restore();ctx.shadowBlur=0;
+}
+function drawEnemy(e,t){
+  ctx.save();ctx.translate(e.x,e.y);const flash=e.hit>0;
+  if(e.k==='wisp'){ctx.fillStyle=flash?'#fff':'#5ef0c0';ctx.shadowColor='#5ef0c0';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(0,0,e.r,Math.PI,0);
+    for(let i=0;i<=4;i++)ctx.lineTo(e.r-i*e.r/2,e.r*.6+Math.sin(t*8+i)*4);ctx.closePath();ctx.fill()}
+  else if(e.k==='brute'){ctx.fillStyle=flash?'#fff':'#ff8a3d';ctx.shadowColor='#ff8a3d';ctx.shadowBlur=14;ctx.beginPath();for(let i=0;i<10;i++){const a=i*.628+e.ph*.5,r=i%2?e.r:e.r*.72;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill()}
+  else{ctx.rotate(Math.sin(e.ph*2)*.2);ctx.fillStyle=flash?'#fff':'#c98bff';ctx.shadowColor='#c98bff';ctx.shadowBlur=16;ctx.beginPath();ctx.moveTo(0,-e.r);ctx.lineTo(e.r,0);ctx.lineTo(0,e.r);ctx.lineTo(-e.r,0);ctx.closePath();ctx.fill()}
+  ctx.shadowBlur=0;ctx.fillStyle='#1a0b30';
+  if(e.k==='caster'){ctx.beginPath();ctx.ellipse(0,0,8,5,0,0,6.28);ctx.fill();ctx.fillStyle='#b6ff6b';ctx.beginPath();ctx.arc(0,0,2.5,0,6.28);ctx.fill()}
+  else{ctx.beginPath();ctx.arc(-5,-3,3,0,6.28);ctx.arc(5,-3,3,0,6.28);ctx.fill()}
+  if(e.max>1){ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(-e.r,-e.r-10,e.r*2,4);ctx.fillStyle='#fff';ctx.fillRect(-e.r,-e.r-10,e.r*2*e.hp/e.max,4)}
+  ctx.restore();
+}
+
+// ---------- HUD ----------
+function hud(){
+  $('score').textContent=G.score;$('time').textContent=Math.max(0,Math.ceil(G.left));$('combo').textContent=G.combo;
+  $('hp').textContent='♥'.repeat(Math.max(0,G.hp))+'♡'.repeat(Math.max(0,5-G.hp));
+  for(const k in SPELLS)cards[k].querySelector('.cd').style.height=(G.cd[k]/SPELLS[k].cd*100)+'%';
+}
+
+// ---------- gestures ----------
+const gest={hist:[],cur:null,hold:0,armed:{bolt:true,ward:true,burst:true},last:null};
+const STABLE=4,WIN=5;
+function classify(lm,aspect){
+  const P=i=>[lm[i].x*aspect,lm[i].y,lm[i].z*aspect];
+  const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+  const w=P(0),size=d(w,P(9))||1e-3;
+  const ext=[[8,6],[12,10],[16,14],[20,18]].map(([tip,pip])=>{const r=d(P(tip),w)/d(P(pip),w);return r>1.15?1:r<1.0?0:.5});
+  const [i,mi,r,p]=ext;
+  const n=ext.reduce((a,b)=>a+(b===1?1:0),0),folded=ext.reduce((a,b)=>a+(b===0?1:0),0);
+  if(n>=4||(n===3&&p!==0))return 'ward';
+  if(i===1&&mi===0&&r===0&&p===0)return 'bolt';
+  if(folded===4){ // also require tips near palm for a real fist
+    const palm=[5,9,13,17].reduce((s,k)=>s+d(P(k+3),P(k)),0)/4;if(palm/size<1.1)return 'burst'}
+  return null;
+}
+function feed(label){
+  gest.hist.push(label);if(gest.hist.length>WIN)gest.hist.shift();
+  const counts={};for(const l of gest.hist)if(l)counts[l]=(counts[l]||0)+1;
+  let top=null,c=0;for(const k in counts)if(counts[k]>c){c=counts[k];top=k}
+  // re-arm any spell whose gesture has been gone for a while
+  for(const k in gest.armed)if(!counts[k])gest.armed[k]=true;
+  gest.cur=c>=2?top:null;gest.hold=gest.cur?Math.min(1,c/STABLE):0;
+  if(gest.cur&&c>=STABLE){
+    const s=gest.cur;
+    if(s==='bolt'){cast('bolt')} // holding the finger keeps firing on cooldown
+    else if(gest.armed[s]&&cast(s))gest.armed[s]=false;
+  }
+}
+
+// ---------- camera + hand tracking ----------
+let camOn=false,video=null,detect=null,engine='',busy=false,lastVT=-1,lastLm=null,fpsN=0,fpsT=0;
+const cc=$('camc'),cctx=cc.getContext('2d');
+const BONES=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const CDN='https://cdn.jsdelivr.net/npm/';
+const loadJS=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error('載入失敗 '+src));document.head.appendChild(e)});
+async function loadMediaPipe(){ // fast path, needs WebGL
+  const V=await import(CDN+'@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const files=await V.FilesetResolver.forVisionTasks(CDN+'@mediapipe/tasks-vision@0.10.14/wasm');
+  const opts=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5});
+  let lm;try{lm=await V.HandLandmarker.createFromOptions(files,opts('GPU'));engine='GPU'}catch(e){lm=await V.HandLandmarker.createFromOptions(files,opts('CPU'));engine='CPU'}
+  return (v,now)=>{const r=lm.detectForVideo(v,now);return r.landmarks&&r.landmarks[0]||null};
+}
+async function loadTF(){ // works without WebGL (WebAssembly)
+  for(const f of ['@tensorflow/tfjs-core@4.22.0/dist/tf-core.min.js','@tensorflow/tfjs-converter@4.22.0/dist/tf-converter.min.js','@tensorflow/tfjs-backend-wasm@4.22.0/dist/tf-backend-wasm.min.js','@tensorflow-models/hand-pose-detection@2.0.1/dist/hand-pose-detection.min.js'])await loadJS(CDN+f);
+  tf.wasm.setWasmPaths(CDN+'@tensorflow/tfjs-backend-wasm@4.22.0/dist/');await tf.setBackend('wasm');await tf.ready();
+  const det=await handPoseDetection.createDetector(handPoseDetection.SupportedModels.MediaPipeHands,{runtime:'tfjs',modelType:'lite',maxHands:1});
+  engine='WASM';
+  return async v=>{const h=await det.estimateHands(v,{flipHorizontal:false});const k=h[0]&&h[0].keypoints;return k?k.map(p=>({x:p.x/v.videoWidth,y:p.y/v.videoHeight,z:0})):null};
+}
+async function startCam(){
+  const msg=$('msg');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg.textContent='這裡不能開鏡頭（在 Claude 網頁或檔案預覽裡會被擋）。請用電腦的 Chrome 或 Safari 開啟這一頁；也可以先用滑鼠鍵盤試玩。';return}
+  $('camBtn').disabled=true;
+  try{
+    msg.textContent='正在開啟鏡頭…';
+    const hint=setTimeout(()=>{msg.textContent='請在瀏覽器網址列附近按「允許」使用鏡頭。'},2500);
+    let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false})}finally{clearTimeout(hint)}
+    video=document.createElement('video');video.playsInline=true;video.muted=true;video.srcObject=stream;await video.play();
+    msg.textContent='正在載入手勢模型（第一次約 10 秒）…';
+    const gl=!!document.createElement('canvas').getContext('webgl2');
+    if(gl){try{detect=await loadMediaPipe()}catch(e){console.warn('MediaPipe failed, using WASM',e);detect=await loadTF()}}
+    else detect=await loadTF();
+    camOn=true;$('cam').classList.remove('hide');cc.height=Math.round(320*video.videoHeight/video.videoWidth)||240;
+    begin();
+  }catch(e){
+    console.error(e);$('camBtn').disabled=false;
+    msg.textContent=(e&&e.name==='NotAllowedError')?'鏡頭權限被拒絕了。在 Claude 網頁或檔案預覽裡開會被擋，請用 Chrome 或 Safari 開這一頁，並在跳出的提示按「允許」。':'開鏡頭或載入模型失敗：'+(e&&e.message||e)+'。可以先用滑鼠鍵盤試玩。';
+  }
+}
+function track(now){
+  if(!camOn||video.readyState<2)return;
+  cctx.save();cctx.translate(cc.width,0);cctx.scale(-1,1);cctx.drawImage(video,0,0,cc.width,cc.height);cctx.restore();
+  if(lastLm)drawSkel(lastLm);
+  if(busy||video.currentTime===lastVT)return;
+  lastVT=video.currentTime;busy=true;
+  Promise.resolve().then(()=>detect(video,now)).then(lm=>{busy=false;onHand(lm)}).catch(e=>{busy=false;console.error(e)});
+}
+function drawSkel(lm){
+  const X=i=>(1-lm[i].x)*cc.width,Y=i=>lm[i].y*cc.height;
+  cctx.strokeStyle=gest.cur?SPELLS[gest.cur].color:'#ffffff';cctx.lineWidth=2;
+  for(const [a,b] of BONES){cctx.beginPath();cctx.moveTo(X(a),Y(a));cctx.lineTo(X(b),Y(b));cctx.stroke()}
+  cctx.fillStyle='#fff';for(let i=0;i<21;i++){cctx.beginPath();cctx.arc(X(i),Y(i),2.5,0,6.28);cctx.fill()}
+}
+function onHand(lm){
+  const now=performance.now();fpsN++;if(now-fpsT>1000){$('fps').textContent=engine+' '+fpsN+' fps';fpsN=0;fpsT=now}
+  lastLm=lm;
+  if(!lm){aim.seen=false;feed(null);$('gname').textContent='沒偵測到手';$('hold').style.width='0';return}
+  const label=classify(lm,video.videoWidth/video.videoHeight);feed(label);
+  $('gname').textContent=gest.cur?SPELLS[gest.cur].hand+' '+SPELLS[gest.cur].name:(label?'…':'手勢不明');
+  $('hold').style.width=(gest.hold*100)+'%';$('hold').style.background=gest.cur?SPELLS[gest.cur].color:'#fff';
+  // aim: palm centre, mirrored, stretched so small moves cover the arena
+  const px=([0,5,9,13,17].reduce((s,i)=>s+lm[i].x,0))/5,py=([0,5,9,13,17].reduce((s,i)=>s+lm[i].y,0))/5;
+  const cl=v=>Math.max(0,Math.min(1,v));
+  aim.tx=cl((1-px-.2)/.6)*W;aim.ty=cl((py-.15)/.55)*H*.82+H*.04;aim.seen=true;
+}
+
+// ---------- flow ----------
+function begin(){$('start').classList.add('hide');$('end').classList.add('hide');newGame();mode='play';
+  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}AC?.resume?.()}
+function endGame(){mode='over';const s=G.score;if(s>best){best=s;try{localStorage.setItem('gm-best',best)}catch(e){}}
+  $('endTitle').textContent=G.hp<=0?'被突破了':'回合結束';$('endText').textContent=`分數 ${s}，最高 ${best}。`;$('end').classList.remove('hide')}
+$('camBtn').onclick=()=>{if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}startCam()};
+$('keyBtn').onclick=()=>{camOn=false;begin()};
+$('again').onclick=begin;
+addEventListener('keydown',e=>{const s=KEYS[e.key.toLowerCase()];if(s){cast(s);e.preventDefault()}});
+addEventListener('pointermove',e=>{if(!camOn&&e.target===cv){aim.tx=e.clientX;aim.ty=e.clientY}});
+addEventListener('pointerdown',e=>{if(!camOn&&e.target===cv){aim.tx=e.clientX;aim.ty=e.clientY}});
+for(const k in cards)cards[k].addEventListener('click',()=>cast(k));
+
+let prev=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-prev)/1000);prev=now;
+  try{track(now)}catch(e){console.error(e)}
+  if(mode==='play'){update(dt);hud()}
+  draw(now);requestAnimationFrame(loop);
+}
+newGame();mode='idle';requestAnimationFrame(loop);
+window.__game={cast,feed,classify,startCam,get engine(){return engine},get G(){return G},get mode(){return mode}};
+</script>
+</body>
+</html>
