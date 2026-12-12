@@ -706,8 +706,8 @@ function update(dt){
     if(G.ward>0&&d<WR){o.dead=true;G.score+=5;G.wardHit=.18;sparks(o.obj.position,SPELLS.ward.color,10);flare(o.obj.position,0xffe3a0,2.5,.25);sfx('wardHit')}else if(d<1){o.dead=true;hurt()}
     if(o.obj.position.z>12||o.obj.position.y<-2)o.dead=true}
   for(const s of G.shots){s.obj.position.addScaledVector(s.d,s.v*dt);s.l-=dt;s.obj.rotation.z+=dt*8;
-    part('glow',s.obj.position,0x6f9ae8,{sp:.4,size:[.2,.35],life:[.15,.3],gr:0,end:.1,alpha:.6});if(Math.random()<dt*20)part('glow',s.obj.position,0xffffff,{sp:1.5,size:[.1,.2],life:[.2,.4],gr:-3});
-    if(s.v0){if(Math.random()<dt*60)part('glow',s.obj.position,s.meteor?0xffb060:0x9fd0ff,{n:2,sp:2.5,size:[.3,.7],life:[.2,.45],gr:0,end:.1});if(Math.random()<dt*30)puffs(s.obj.position,'#b8d4f4',1,1.2,.3)}
+    if(!s.v0)part('glow',s.obj.position,0x6f9ae8,{sp:.4,size:[.2,.35],life:[.15,.3],gr:0,end:.1,alpha:.6});if(!s.v0&&Math.random()<dt*20)part('glow',s.obj.position,0xffffff,{sp:1.5,size:[.1,.2],life:[.2,.4],gr:-3});
+    if(s.v0){if(Math.random()<dt*60)part('puff',s.obj.position,s.meteor?0xe8702a:0x3f78d8,{n:2,sp:2.5,size:[.2,.45],life:[.2,.45],gr:0,end:.1,alpha:.8});if(Math.random()<dt*30)puffs(s.obj.position,'#b8d4f4',1,1.2,.3)}
     for(const e of G.enemies)if(!e.dead&&!(s.hits&&s.hits.has(e))&&e.obj.position.distanceTo(s.obj.position)<e.r+.5+(s.v0||0)){
       if(s.v0){s.hits.add(e);lanceHit(s,e)}else{damage(e,1,SPELLS.frost.color,'frostHit');e.slow=2.5;iceBurst(s.obj.position.clone())}
       if(!s.pierce){s.l=0;break}}
